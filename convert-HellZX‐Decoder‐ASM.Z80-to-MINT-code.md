@@ -588,3 +588,73 @@ M               // Start decoder
 
 ```
 
+# code for TEC-1
+
+Looking at the TEC-1 circuit diagram, I can see it's a Z80-based computer with 7-segment displays, hex keypad, and I/O capabilities. Let me rewrite the MINT code specifically for the TEC-1 hardware.## TEC-1 Hellschreiber Code Summary
+
+I've rewritten the MINT code specifically for the TEC-1 hardware, adapting it to work with:
+
+### **TEC-1 Hardware Adaptations:**
+
+**Display System:**
+- Uses **7-segment displays** instead of graphics
+- Shows signal strength as **hex values (0-255)**
+- Multiple display modes: signal strength, detection status, configuration
+
+**Input System:**
+- **Hex keypad (0-F)** for all controls
+- **Configurable audio input port** (default port 128)
+- Real-time parameter adjustment
+
+**Key Mapping:**
+- **0** = Change display mode
+- **1/2** = Decrease/Increase threshold  
+- **3** = Change speed (slow/medium/fast)
+- **4/5** = Decrease/Increase sensitivity
+- **6** = Show configuration
+- **7** = Auto-calibrate system
+- **8** = Reset to defaults
+- **9** = Configure audio port
+- **A-F** = Various status displays
+
+### **Core Features Preserved:**
+1. **Signal sampling** over time windows
+2. **Threshold-based detection**
+3. **Multiple speed settings**
+4. **Real-time adjustments**
+5. **Running average for stability**
+
+### **Usage Examples:**
+
+```mint
+// Set audio input port to 64 (hex 40)
+64 B
+
+// Initialize and run system
+Z
+
+// Test audio input only
+Y
+
+// Quick signal strength check
+Z2
+
+// Continuous monitoring (exit with key F)
+Z3
+
+// Manual calibration
+L
+```
+
+### **Display Modes:**
+- **Mode 0**: Raw signal strength (0-255)
+- **Mode 1**: Detection status (DET/OFF)
+- **Mode 2**: Current threshold value
+
+### **Configurable Parameters:**
+- **Audio port**: Any Z80 I/O port
+- **Threshold**: 0-255 detection level
+- **Speed**: Sample window size (25/50/100)
+- **Sensitivity**: Signal amplification (1-15)
+
+The code maintains the **essential Hellschreiber algorithm** while being practical for TEC-1's hardware constraints. The 7-segment displays show numerical signal information instead of graphics, making it suitable for **signal monitoring and radio experimentation** on the TEC-1 platform.
