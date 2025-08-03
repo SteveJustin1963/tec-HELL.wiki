@@ -220,3 +220,128 @@ If you want, I can provide:
 * A ready-to-flash **RP2040/ESP32 sketch** for SSD1306 or ST7789.
 * A small **PLL** that auto-locks to column rate so you rarely touch the timing.
 * A **PCB** that reuses your filter/detector header and powers the display/MCU.
+
+# code
+
+```
+; Adapted Z80 Bit-Banged SPI Code for SSD1306 OLED Display as Hellschreiber Printer
+;
+; Assumes you already have a Hellschreiber signal detector that outputs TTL pulses
+; representing mark/space pixels at ~4ms per pixel (245 Hz), and a 14-pixel column
+; is completed every 57ms. This code draws vertical columns on the OLED.
+
+; --- IO PORT DEFINITIONS ---
+PORT_MOSI   EQU 0x10
+PORT_SCLK   EQU 0x11
+PORT_CS     EQU 0x12
+PORT_DC     EQU 0x13
+PORT_RESET  EQU 0x14
+
+; --- GENERAL REGISTERS ---
+; A = SPI data byte
+; B = bit loop counter
+; C = temporary port value
+
+; === SPI BIT-BANG SEND BYTE ===
+; A = byte to send
+SendSPIByte:
+    LD B, 8
+SendLoop:
+    RLCA                  ; Rotate MSB into carry
+    LD C, 0
+    JP NC, MOSI_Low
+MOSI_High:
+    LD C, 1
+MOSI_Low:
+    OUT (PORT_MOSI), C
+
+    ; Clock HIGH
+    LD C, 1
+    OUT (PORT_SCLK), C
+    NOP
+    NOP
+
+    ; Clock LOW
+    LD C, 0
+    OUT (PORT_SCLK), C
+    NOP
+    NOP
+
+    DJNZ SendLoop
+    RET
+
+; === SEND COMMAND BYTE ===
+SendCommand:
+    ; DC LOW
+    LD C, 0
+    OUT (PORT_DC), C
+    CALL SendSPIByte
+    RET
+
+; === SEND DATA BYTE ===
+SendData:
+    ; DC HIGH
+    LD C, 1
+    OUT (PORT_DC), C
+    CALL SendSPIByte
+    RET
+
+; === INITIALIZE OLED ===
+InitOLED:
+    ; Reset sequence
+    LD C, 0
+    OUT (PORT_RESET), C
+    LD DE, 1000
+WaitReset:
+    DEC DE
+    LD A, D
+    OR E
+    JP NZ, WaitReset
+
+    LD C, 1
+    OUT (PORT_RESET), C
+
+    ; CS LOW
+    LD C, 0
+    OUT (PORT_CS), C
+
+    ; Send basic SSD1306 init commands
+    LD A, 0xAE      ; Display OFF
+    CALL SendCommand
+
+    ; ... insert rest of init sequence here ...
+
+    LD A, 0xAF      ; Display ON
+    CALL SendCommand
+
+    ; CS HIGH
+    LD C, 1
+    OUT (PORT_CS), C
+    RET
+
+; === WRITE COLUMN DATA ===
+; A = column data (bits 0–7 = vertical pixels)
+; Assumes pre-set X/Y cursor
+SendColumn:
+    ; CS LOW
+    LD C, 0
+    OUT (PORT_CS), C
+    CALL SendData
+    ; CS HIGH
+    LD C, 1
+    OUT (PORT_CS), C
+    RET
+
+; === MAIN HELL LOOP (outline) ===
+MainLoop:
+    ; Wait for 4ms tick from external timer or interrupt (not shown)
+    ; Sample detector pin (e.g. bit from port or memory-mapped input)
+    ; Shift bit into a 14-bit buffer
+    ; After 14 ticks, draw vertical line to OLED using SendColumn routine
+    JP MainLoop
+
+; Add routines to set column address, clear screen, scroll, etc.
+
+; === END OF FILE ===
+```
+
