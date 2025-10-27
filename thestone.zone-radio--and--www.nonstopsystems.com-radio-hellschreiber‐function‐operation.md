@@ -995,3 +995,118 @@ The Nonstop Systems page significantly improves the MINT2 code by providing prec
 If you need further refinements (e.g., full 7x14 font arrays, precise cycle counting for delays, or hardware-specific I/O details), let me know! Would you like me to provide the complete `font_columns` and `font_offsets` arrays for the 94-character font or assist with calibrating the delay loop for your TEC-1’s clock speed?
 
 
+Here’s an ASCII-style **flowchart** capturing the logic of your Forth/MINT-style font transmission program (showing data flow, function dependencies, and loop control):
+
+```
+                                  ┌────────────────────────────┐
+                                  │ Font + Message Definitions │
+                                  │────────────────────────────│
+                                  │ a → font_columns (5x7 data)│
+                                  │ b → font_offsets           │
+                                  │ m → message "ABC"          │
+                                  └────────────┬───────────────┘
+                                               │
+                                               ▼
+                                      ┌─────────────────┐
+                                      │ :A — Init Port  │
+                                      │─────────────────│
+                                      │ Set Z80 I/O 0x10│
+                                      │ bit 0 as output │
+                                      └────────┬────────┘
+                                               │
+                                               ▼
+                                    ┌────────────────────┐
+                                    │ :D — Send Message  │
+                                    │────────────────────│
+                                    │ p ← message ptr    │
+                                    │ i ← 0              │
+                                    │ LOOP:              │
+                                    │   c ← m[i]         │
+                                    │   IF c=0 → EXIT    │
+                                    │   CALL :C (char)   │
+                                    │   i++              │
+                                    │ UNTIL null termin. │
+                                    └────────┬───────────┘
+                                             │
+                                             ▼
+                             ┌───────────────────────────────────┐
+                             │ :C — Send Character (loop-based)  │
+                             │───────────────────────────────────│
+                             │ t ← b[c]  (get offset)            │
+                             │ IF t=-1 → RETURN                  │
+                             │ i ← 0                             │
+                             │ LOOP 5 TIMES:                     │
+                             │   d ← a[t+i]                      │
+                             │   CALL :B (send column)           │
+                             │   i++                             │
+                             │ END LOOP                          │
+                             │ CALL :B(0) → blank column         │
+                             └──────────┬────────────────────────┘
+                                        │
+                                        ▼
+                         ┌────────────────────────────────────┐
+                         │ :B — Send Column (loop-based)      │
+                         │────────────────────────────────────│
+                         │ d = bitmask (column)               │
+                         │ j = 0                              │
+                         │ LOOP 7 TIMES (pixels):             │
+                         │   bit ← (d >> (6-j)) & 1           │
+                         │   IF bit=1 → output 1 to port 0x10 │
+                         │        ELSE → output 0             │
+                         │   delay ~8 ms                      │
+                         │   j++                              │
+                         │ END LOOP                           │
+                         └────────────────────────────────────┘
+
+────────────────────────────── Alternative Interrupt Path ──────────────────────────────
+
+                             ┌───────────────────────────────────┐
+                             │ :E — Send Column (interrupt)      │
+                             │───────────────────────────────────│
+                             │ d = bitmask                       │
+                             │ j = 0                             │
+                             │ TRIGGER RST 1 interrupt (8 /X)    │
+                             └──────────┬────────────────────────┘
+                                        │
+                                        ▼
+                         ┌────────────────────────────────────┐
+                         │ :Z — Interrupt Service Routine     │
+                         │────────────────────────────────────│
+                         │ bit ← (d >> (6-j)) & 1             │
+                         │ output 1 or 0 to port              │
+                         │ j++                                │
+                         │ IF j<7 → trigger next interrupt    │
+                         └────────────────────────────────────┘
+                                        │
+                                        ▼
+                             ┌───────────────────────────────────┐
+                             │ :F — Send Character (interrupt)   │
+                             │───────────────────────────────────│
+                             │ Similar to :C but calls :E        │
+                             │ for column transmission           │
+                             └───────────────────────────────────┘
+
+─────────────────────────────────────────────────────────────────────────────────────────
+
+                           ┌──────────────────────────────┐
+                           │ :G — Main Entry Point        │
+                           │──────────────────────────────│
+                           │ CALL :A                     │
+                           │ CALL :D                     │
+                           │ (Loop-based version active) │
+                           │ # alt: use :F for interrupt │
+                           └──────────────────────────────┘
+```
+
+### 🔍 Notes:
+
+* **:A** initializes hardware (Z80 I/O 0x10 output).
+* **:B** is the atomic “send one column” unit (7-pixel vertical output).
+* **:C** iterates over columns of one character (5 columns + blank).
+* **:D** sends the full message (loops over string).
+* **:Z**, **:E**, **:F** form the optional interrupt-driven path (RST 1 handler).
+* **:G** is the main entry, either calling `:D` (loop) or `:F` (interrupt).
+
+Would you like me to render this as an **ASCII art wiring diagram** (showing data and control lines between functions, like a hardware block schematic)? It’d make it clearer how font data and ports interconnect.
+
+
