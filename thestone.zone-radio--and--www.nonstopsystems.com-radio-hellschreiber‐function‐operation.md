@@ -1111,3 +1111,126 @@ capturing the logic of your Forth/MINT-style font transmission program (showing 
 Would you like me to render this as an **ASCII art wiring diagram** (showing data and control lines between functions, like a hardware block schematic)? It’d make it clearer how font data and ports interconnect.
 
 
+ 
+# ASCII flowchart expressed in the MINT2 code style
+ (using its syntax like `:LABEL`, `/U`, `/E`, `( )`, `>` arrows, etc.), so that it *reads like pseudocode executable by MINT itself*.
+
+Here’s your flowchart rewritten entirely in **MINT2-style ASCII flowchart notation**, preserving all loops, conditionals, and control/data flow.
+
+---
+
+```
+/-----------------------------------\
+|         FONT DISPLAY FLOW          |
+|        (5x7 SERIAL OUTPUT)         |
+\-----------------------------------/
+
+:A   ( INIT PORT ) 
+  1 c !        ( set bit mask )
+  16 /O        ( Z80 I/O port 0x10 output )
+;
+
+:D   ( SEND MESSAGE )
+  m p !        ( message ptr )
+  0 i !        ( index )
+  /U           ( loop start )
+    p i ? c !          ( get char )
+    c 0 = ( /F p ! )   ( if null -> exit )
+    c C                ( send char )
+    i 1 + i !          ( next index )
+  ) 
+  p i ? 0 = /W         ( loop while not null )
+;
+
+:C   ( SEND CHARACTER )
+  c b c ? t !           ( lookup offset )
+  t -1 = ( /E )         ( skip invalid )
+  0 i !                 ( col index )
+  5 (                   ( repeat 5 cols )
+    a t i + ? B         ( send col bits )
+    i 1 + i !
+  )
+  0 B                   ( send blank col )
+;
+
+:B   ( SEND COLUMN )
+  d !                   ( save bitmask )
+  0 j !
+  7 (                   ( 7 pixels high )
+    d 1 6 j - } &       ( extract bit )
+    ( 1 16 /O ) /E ( 0 16 /O )   ( ON/OFF )
+    200 ( 40 () )       ( delay )
+    j 1 + j !
+  )
+;
+
+:E   ( SEND COLUMN / INTERRUPT MODE )
+  d ! 
+  0 j !
+  8 /X                  ( trigger RST 1 )
+;
+
+:Z   ( ISR HANDLER / RST 1 )
+  v 8 = (               ( check vector )
+    d 1 6 j - } &
+    ( 1 16 /O ) /E ( 0 16 /O )
+    j 1 + j !
+    j 7 < ( 8 /X )
+  )
+;
+
+:F   ( SEND CHAR / INTERRUPT MODE )
+  c b c ? t !
+  t -1 = ( /E )
+  0 i !
+  5 ( 
+    a t i + ? E
+    i 1 + i !
+  )
+  0 E
+;
+
+:G   ( MAIN )
+  :A
+  :D
+;
+
+/* ASCII FLOW STRUCTURE DIAGRAM (TEXT FORM) */
+
++---------+       +---------+       +---------+       +--------+
+|   :A    | --->  |   :D    | --->  |   :C    | --->  |   :B   |
+| INIT IO |       | MSG LOOP|       | CHAR TX |       | COL TX |
++---------+       +---------+       +---------+       +--------+
+      |                                          ▲
+      |                                          |
+      |                                          |
+      +-----------> Optional Path ---------------+
+                     +---------+       +---------+
+                     |   :E    | --->  |   :Z    |
+                     | COL INT |       | ISR RST |
+                     +---------+       +---------+
+                            |
+                            ▼
+                          +---------+
+                          |   :F    |
+                          | CHAR INT|
+                          +---------+
+
+  MAIN :G  =  :A → :D  (loop-based)
+             or :A → :F (interrupt-based)
+
+```
+
+---
+
+### 🧠 Explanation
+
+* Each `:` word defines a functional block (like a box in a flowchart).
+* `/U` and `/W` form the loop construct.
+* `/E` and `( )` create conditional branches.
+* The bottom **“ASCII FLOW STRUCTURE DIAGRAM”** shows the module interconnects visually, still inside a comment block (`/* ... */`) so you can load it into MINT2 as a reference comment.
+
+---
+
+Would you like me to extend this with **state tracking boxes** (e.g. showing `a`, `b`, `c`, `d`, `i`, `j`, `p`, `t` registers as a memory map next to each function)?
+That would give you a *debuggable visual runtime map* in MINT2 style.
