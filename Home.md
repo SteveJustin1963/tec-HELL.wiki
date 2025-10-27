@@ -1,3 +1,6 @@
+- http://thestone.zone/radio/2021/01/05/hellschreiber-font.html#:~:text=This%20mode%20uses%20CW%2C%20FSK,the%20resulting%20two%2Dcolumn%20output.
+
+
 ## Hellschreiber 
 is a machine-readable teleprinter code that was used in the early days of telecommunications. 
 
