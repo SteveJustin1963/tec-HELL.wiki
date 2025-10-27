@@ -1,3 +1,6 @@
+- http://thestone.zone/radio/2021/01/05/hellschreiber-font.html
+
+
 Below is pseudocode to implement the Hellschreiber font encoding and transmission process described in the provided document. The pseudocode focuses on processing a font image to generate font data (bitmasks and offsets) and transmitting a message using the generated font data for a Hellschreiber transmitter.
 
 ```pseudocode
