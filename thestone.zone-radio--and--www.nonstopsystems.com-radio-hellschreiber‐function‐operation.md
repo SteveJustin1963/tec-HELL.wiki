@@ -995,7 +995,8 @@ The Nonstop Systems page significantly improves the MINT2 code by providing prec
 If you need further refinements (e.g., full 7x14 font arrays, precise cycle counting for delays, or hardware-specific I/O details), let me know! Would you like me to provide the complete `font_columns` and `font_offsets` arrays for the 94-character font or assist with calibrating the delay loop for your TEC-1’s clock speed?
 
 
-Here’s an ASCII-style **flowchart** capturing the logic of your Forth/MINT-style font transmission program (showing data flow, function dependencies, and loop control):
+# Here’s an ASCII-style **flowchart** 
+capturing the logic of your Forth/MINT-style font transmission program (showing data flow, function dependencies, and loop control):
 
 ```
                                   ┌────────────────────────────┐
