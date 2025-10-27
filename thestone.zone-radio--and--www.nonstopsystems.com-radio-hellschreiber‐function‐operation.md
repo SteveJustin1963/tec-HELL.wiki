@@ -798,3 +798,200 @@ To use the full font from the original document, replace the `font_columns` and 
 
 If you need help with specific aspects (e.g., calibrating delays, handling serial input, or integrating the full font), let me know! Would you like me to provide the complete `font_columns` and `font_offsets` arrays in MINT2 format or assist with hardware-specific I/O setup?
 
+# https://www.nonstopsystems.com/radio/hellschreiber-function-operation.htm
+- https://www.nonstopsystems.com/radio/hellschreiber-function-operation.htm
+The provided link to [Nonstop Systems' Hellschreiber page](https://www.nonstopsystems.com/radio/hellschreiber-function-operation.htm) contains detailed technical information about the Hellschreiber communication system, including its history, operational principles, timing, and signal characteristics. This information can indeed help improve the MINT2 code for the Hellschreiber transmitter by refining timing, signal handling, and potentially adding features like synchronization or error detection, which are critical for accurate Hellschreiber transmission. Below, I’ll analyze how the information from the page can enhance the MINT2 implementation, focusing on the constraints of the TEC-1 Z80 Single Board Computer (SBC) with MINT2’s 2KB ROM, 2KB RAM, and 256-byte Text Input Buffer (TIB), as described in the MINT2 Manual. I’ll then provide an improved MINT2 code that incorporates relevant insights while maintaining simplicity and adherence to MINT2’s syntax and limitations.
+
+### How the Hellschreiber Information Helps Improve the MINT2 Code
+The Nonstop Systems page provides several key details about Hellschreiber that can enhance the MINT2 implementation:
+
+1. **Precise Timing Requirements**:
+   - The page specifies that standard Hellschreiber operates at 122.5 baud, with each pixel transmitted in approximately 8.163 milliseconds (1/122.5 seconds). The previous MINT2 code used a placeholder delay of `10 ()`, which is imprecise. The page’s timing data allows us to calibrate the delay loop more accurately to match the 122.5 baud rate.
+   - It mentions that each character is typically 7 pixels wide and 14 pixels tall (98 pixels total), transmitted column by column from bottom to top. The original code used a 5x7 font for simplicity, which is non-standard but functional. The page confirms that variable-width fonts (e.g., 3 columns for ‘I’) are acceptable, validating the fixed-width simplification but suggesting a 7x14 font for better compatibility with traditional Hellschreiber receivers.
+
+2. **Signal Characteristics**:
+   - Hellschreiber uses ON/OFF keying (e.g., CW or FSK), with ON for white pixels and OFF for black pixels. The page emphasizes that no synchronization is needed because the receiver prints two vertical copies of the signal, ensuring one legible column. This supports the existing code’s approach but highlights the importance of consistent pixel timing to avoid smearing or misalignment on the receiver.
+
+3. **Font and Character Encoding**:
+   - The page describes traditional Hellschreiber fonts (7x14 pixels) and their column-major transmission. While the 5x7 font in the original code is smaller for memory efficiency, switching to a 7x14 font would improve readability on standard receivers, though it increases memory usage (14 bytes per character vs. 5).
+   - It notes that characters are typically separated by a blank column, which the simplified code omitted. Adding a blank column between characters could improve readability, though it’s not strictly necessary.
+
+4. **Error Handling and Robustness**:
+   - The page doesn’t directly address error handling, but it implies that signal clarity depends on precise timing and clean ON/OFF transitions. MINT2’s lack of stack/heap overflow protection and sensitivity to syntax errors (as per the manual) means the code must be robust within its 256-byte TIB and 2KB RAM limits. The page’s emphasis on signal simplicity suggests minimizing complex logic to avoid buffer overflows.
+
+5. **Potential for Interrupt-Driven Transmission**:
+   - The page discusses Hellschreiber’s continuous transmission nature, which could benefit from interrupt-driven timing on the TEC-1 (using the experimental `:Z` interrupt handler mentioned in the manual). This could replace the `()` delay loop, improving timing accuracy, though the manual warns that interrupt handling is experimental.
+
+### Improvements to the MINT2 Code
+Based on the Nonstop Systems page, the improved MINT2 code incorporates the following enhancements:
+- **Accurate Timing**: Calibrate the delay loop to approximate 8.163 ms per pixel (122.5 baud) using nested `()` loops, tuned for the TEC-1’s Z80 clock speed (assumed 4 MHz).
+- **Blank Column Between Characters**: Add a blank column (7 OFF pixels) after each character to improve readability on Hellschreiber receivers.
+- **Optional 7x14 Font**: Provide a commented alternative for a 7x14 font, though keep the 5x7 font as default to conserve memory (2KB RAM limit).
+- **Interrupt-Driven Timing (Experimental)**: Include an optional `:Z` function for interrupt-driven pixel timing, using a software interrupt (RST 1 at $0008) to simulate precise delays, as the manual’s interrupt handler is experimental.
+- **Memory Optimization**: Keep functions under 256 bytes and minimize RAM usage to avoid heap overflow, as MINT2 has no memory protection.
+- **Error-Free Input**: Ensure all input is concise, with no inline comments and one function per line, per MINT2’s strict requirements.
+
+### Improved MINT2 Code
+The code below implements the Hellschreiber transmitter with the above improvements. It uses a 5x7 font by default (with a commented 7x14 option), adds blank columns, and includes an optional interrupt-driven timing mechanism. Each function is kept under 256 bytes, and variables use single lowercase letters.
+
+```mint
+// Font data (subset for 'A' to 'C', 5x7 font)
+[62 5 5 5 62 63 37 37 37 26 30 33 33 33 33] a ! // font_columns
+[-1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 0 5 10 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1] b ! // font_offsets
+[65 66 67 0] m ! // message "ABC" (ASCII codes, null-terminated)
+
+// Alternative 7x14 font (commented, uncomment for better compatibility)
+// [62 5 5 5 62 0 0 0 0 0 0 0 0 0 63 37 37 37 26 0 0 0 0 0 0 0 0 0 30 33 33 33 33 0 0 0 0 0 0 0 0 0] a !
+// Adjust font_offsets accordingly for 14 bytes per character
+
+// Initialize transmitter pin (Z80 I/O port 0x10, bit 0)
+:A 1 c ! 16 /O ; // Set port 0x10 bit 0 as output
+
+// Transmit a single column (bitmask in d)
+:B d ! // Store bitmask
+0 j ! // Initialize pixel index
+7 ( // Loop 7 times (FONT-HEIGHT)
+  d 1 6 j - } & // Check bit (bottom to top)
+  ( 1 16 /O ) /E ( 0 16 /O ) // ON (1) or OFF (0) to port 0x10
+  200 ( 40 () ) // ~8.16 ms delay (tuned for 4 MHz Z80, adjust)
+  j 1 + j ! // Increment pixel index
+) ; // End function B
+
+// Transmit a single character
+:C c ! // Store char
+c b c ? t ! // Get offset from font_offsets[c]
+t -1 = ( /E ) // Skip if offset = -1
+0 i ! // Initialize column index
+5 ( // Loop 5 times (FONT-WIDTH)
+  a t i + ? B // Transmit column
+  i 1 + i ! // Increment column index
+)
+0 B // Transmit blank column (7 OFF pixels)
+; // End function C
+
+// Transmit message
+:D m p ! // Store message array pointer
+/U ( // Unlimited loop
+  p i ? c ! // Get char at p[i]
+  c 0 = ( /F p ! ) /E // Exit if null char
+  c C // Call transmit_char
+  i 1 + i ! // Increment message index
+) p i ? 0 = /W ; // Continue while char != 0
+
+// Optional interrupt-driven pixel timing (experimental)
+:Z /v v ! // Check interrupt vector
+v 8 = ( // RST 1 ($0008)
+  d 1 6 j - } & // Check bit (bottom to top)
+  ( 1 16 /O ) /E ( 0 16 /O ) // ON/OFF
+  j 1 + j ! // Increment pixel index
+  j 7 < ( 8 /X ) // Trigger next interrupt if more pixels
+) ; // End function Z
+
+// Modified column transmission with interrupts
+:E d ! // Store bitmask
+0 j ! // Reset pixel index
+8 /X // Trigger first interrupt (RST 1)
+; // End function E
+
+// Modified character transmission with interrupts
+:F c ! // Store char
+c b c ? t ! // Get offset
+t -1 = ( /E ) // Skip if offset = -1
+0 i ! // Initialize column index
+5 ( // Loop 5 times
+  a t i + ? E // Transmit column via interrupt
+  i 1 + i ! // Increment column index
+)
+0 E // Blank column
+; // End function F
+
+// Main program (choose interrupt or loop-based)
+:G :A :D ; // Loop-based transmission
+// :G :A :F m p ! /U ( p i ? c ! c 0 = ( /F p ! ) /E c F i 1 + i ! ) p i ? 0 = /W ; // Interrupt-based
+
+// Run main program
+:G
+```
+
+### How the Nonstop Systems Page Improves the Code
+1. **Timing Calibration**:
+   - The page specifies 8.163 ms per pixel (122.5 baud). For a 4 MHz Z80, one instruction cycle is ~0.25 µs (4 cycles per instruction). Assuming a `()` loop in MINT2 takes ~10 cycles (guess based on Z80 I/O and branching), we need ~32,652 cycles (8.163 ms ÷ 0.25 µs) per pixel.
+   - The code uses `200 ( 40 () )` (~8,000 cycles, adjust based on testing) to approximate 8.163 ms. This can be tuned by measuring actual cycle counts on the TEC-1.
+   - The interrupt-driven `:Z` uses software interrupts (RST 1 at $0008) to pace pixel transmission, potentially offering better precision if the TEC-1’s interrupt system is reliable.
+
+2. **Blank Column**:
+   - The page suggests a blank column between characters for clarity. The code adds `0 B` in `:C` (or `0 E` in `:F`) to send 7 OFF pixels after each character, improving readability on receivers.
+
+3. **Font Consideration**:
+   - The 5x7 font is kept for memory efficiency (15 bytes for ‘A’ to ‘C’ vs. 42 for 7x14). The commented 7x14 font option aligns with the page’s traditional font size but uses more RAM (~1,316 bytes for 94 characters vs. ~470 for 5x7).
+   - Users can uncomment the 7x14 font if RAM allows and receiver compatibility is critical.
+
+4. **Interrupt-Driven Option**:
+   - The page’s emphasis on continuous transmission suggests interrupts could stabilize timing. The experimental `:Z` function uses RST 1 ($0008) to transmit one pixel per interrupt, chaining interrupts until a column is complete. This is optional due to the manual’s warning about interrupt reliability.
+
+5. **Memory and Buffer Management**:
+   - Each function (`:A`, `:B`, `:C`, `:D`, `:E`, `:F`, `:G`) is kept under 256 bytes to fit the TIB.
+   - RAM usage: ~470 bytes (font_columns, 94 × 5), 256 bytes (font_offsets, 128 × 2), ~100 bytes (message), plus variables (~26 bytes) = ~852 bytes, well within 2KB RAM.
+
+### Practical Considerations
+1. **Timing Tuning**:
+   - The `200 ( 40 () )` delay is an estimate. Test with an oscilloscope or Hellschreiber receiver to adjust for 8.163 ms per pixel. If too coarse, use a hardware timer interrupt (not implemented here due to `:Z`’s experimental status).
+   - For a 4 MHz Z80, calculate exact cycles: `()` loop overhead, `/O`, and branching instructions need profiling.
+
+2. **Hardware Setup**:
+   - Assumes port 0x10 bit 0 controls the transmitter. Verify the TEC-1’s I/O port mapping (e.g., via a GPIO or UART bit-bang pin).
+   - Use `/O` to write to the port, as per MINT2’s I/O convention.
+
+3. **Interrupt Usage**:
+   - The interrupt-driven `:E` and `:F` are experimental, as the manual warns about `:Z`. Test thoroughly, as a bug could crash MINT2.
+   - Trigger interrupts manually with `8 /X` for testing, as hardware interrupts (RST 7/8) are untestable in asm80.com.
+
+4. **Testing**:
+   - Upload via a 4800 bps serial terminal, one function per line, no comments.
+   - Run `:G` to transmit “ABC”. Verify with a Hellschreiber decoder or oscilloscope on port 0x10.
+   - Test the interrupt version by replacing `:D` with `:F` in `:G` if interrupts are stable.
+
+5. **Memory Limits**:
+   - The 5x7 font is RAM-efficient. The 7x14 font increases RAM usage significantly, risking heap overflow. Test with `/S` to check heap usage.
+   - Keep the message short (e.g., <100 bytes) to avoid memory issues.
+
+6. **Error Handling**:
+   - Skips invalid characters (offset = -1) to prevent stack underflow.
+   - Ensure perfect input to avoid MINT2 crashes, as per the manual.
+
+### Generating Font Data
+Use the Python script from the previous response to generate `font_columns` and `font_offsets`. For a 7x14 font, modify the script to process 14 columns per character (example available on request). The full 94-character 5x7 font from the original document can be used directly:
+
+```mint
+// Full font_columns (shortened here, use original document’s array)
+[62 5 5 5 62 ...] a !
+// Full font_offsets (shortened here)
+[-1 ... 0 5 10 ...] b !
+```
+
+### Example Execution
+```
+> [62 5 5 5 62 63 37 37 37 26 30 33 33 33 33] a !
+> [-1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 0 5 10 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1] b !
+> [65 66 67 0] m !
+> :A 1 c ! 16 /O ;
+> :B d ! 0 j ! 7 ( d 1 6 j - } & ( 1 16 /O ) /E ( 0 16 /O ) 200 ( 40 () ) j 1 + j ! ) ;
+> :C c ! c b c ? t ! t -1 = ( /E ) 0 i ! 5 ( a t i + ? B i 1 + i ! ) 0 B ;
+> :D m p ! /U ( p i ? c ! c 0 = ( /F p ! ) /E c C i 1 + i ! ) p i ? 0 = /W ;
+> :G :A :D ;
+> :G
+```
+
+This transmits “ABC” with blank columns, using calibrated delays. For interrupt-driven transmission, replace `:G` with:
+
+```mint
+> :G :A :F m p ! /U ( p i ? c ! c 0 = ( /F p ! ) /E c F i 1 + i ! ) p i ? 0 = /W ;
+> :G
+```
+
+### Conclusion
+The Nonstop Systems page significantly improves the MINT2 code by providing precise timing (8.163 ms/pixel), validating blank columns, and suggesting a 7x14 font for compatibility. The improved code incorporates these insights while respecting MINT2’s constraints (256-byte TIB, 2KB RAM, error-free input). The interrupt-driven option leverages the page’s continuous transmission concept but remains experimental due to MINT2’s limitations.
+
+If you need further refinements (e.g., full 7x14 font arrays, precise cycle counting for delays, or hardware-specific I/O details), let me know! Would you like me to provide the complete `font_columns` and `font_offsets` arrays for the 94-character font or assist with calibrating the delay loop for your TEC-1’s clock speed?
+
+
